@@ -1,0 +1,204 @@
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { font-family: sans-serif; background: #eef4ff; padding: 15px; }
+  input, select, button { width: 100%; box-sizing: border-box; padding: 12px; margin: 6px 0; font-size: 16px; }
+  button { background: #1d4ed8; color: white; border: none; border-radius: 8px; }
+  li button { display: block; width: auto; padding: 6px 10px; background: #b91c1c; }
+</style>
+
+<h2>Consulter mon résultat</h2>
+<input id="recherche" placeholder="Matricule">
+<button onclick="chercher()">Rechercher</button>
+<p id="reponse"></p>
+
+<hr>
+<input id="code" type="password" placeholder="Code administrateur">
+<button id="acces" onclick="basculer()">Ouvrir l'administration</button>
+<p id="erreur"></p>
+
+<div id="admin" hidden>
+  <h2>SGIRA - Inscription</h2>
+  <input id="nom" placeholder="Nom complet">
+  <input id="matricule" placeholder="Matricule">
+  <input id="promotion" placeholder="Promotion">
+  <button onclick="inscrire()">Inscrire</button>
+
+  <h2>Publier un résultat</h2>
+  <select id="choix"></select>
+  <input id="note" type="number" min="0" max="100" placeholder="Pourcentage">
+  <button onclick="publier()">Publier</button>
+
+  <p id="message"></p>
+  <ol id="liste"></ol>
+</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  let etudiants = [];
+  let resultats = {};
+
+  try {
+    etudiants = JSON.parse(localStorage.getItem("sgira")) || [];
+    resultats = JSON.parse(localStorage.getItem("sgira_notes")) || {};
+  } catch (e) {
+    $("message").textContent = "Sauvegarde indisponible ici.";
+  }
+  rafraichir();
+
+  function basculer() {
+    if (!$("admin").hidden) {
+      $("admin").hidden = true;
+      $("acces").textContent = "Ouvrir l'administration";
+    } else if ($("code").value === "1234") {
+      $("admin").hidden = false;
+      $("acces").textContent = "Fermer l'administration";
+      $("erreur").textContent = "";
+    } else {
+      $("erreur").textContent = "Code incorrect.";
+    }
+    $("code").value = "";
+  }
+
+  function enregistrer(succes) {
+    try {
+      localStorage.setItem("sgira", JSON.stringify(etudiants));
+      localStorage.setItem("sgira_notes", JSON.stringify(resultats));
+      $("message").textContent = succes;
+    } catch (e) {
+      $("message").textContent = "Modification non enregistrée.";
+    }
+  }
+
+  function decrire(texte) {
+    const note = resultats[texte];
+    if (note === undefined) return texte;
+    return texte + " : " + note + "% (" + (note >= 50 ? "Réussi" : "Échec") + ")";
+  }
+
+  function chercher() {
+    const saisie = $("recherche").value.replace(/\s/g, "");
+    const trouve = etudiants.find(t => t.split(" - ")[1].replace(/\s/g, "") === saisie);
+    if (!trouve) {
+      $("reponse").textContent = "Matricule introuvable.";
+    } else if (resultats[trouve] === undefined) {
+      $("reponse").textContent = "Résultat pas encore publié.";
+    } else {
+      $("reponse").textContent = decrire(trouve);
+    }
+  }
+
+  function rafraichir() {
+    $("liste").textContent = "";
+    $("choix").textContent = "";
+    $("reponse").textContent = "";
+
+    etudiants.forEach(texte => {
+      $("choix").add(new Option(texte, texte));
+
+      const ligne = document.createElement("li");
+      ligne.textContent = decrire(texte);
+
+      const bouton = document.createElement("button");
+      bouton.textContent = "Supprimer";
+      bouton.onclick = () => {
+        if (bouton.textContent === "Supprimer") {
+          bouton.textContent = "Confirmer ?";
+          return;
+        }
+        etudiants.splice(etudiants.indexOf(texte), 1);
+        delete resultats[texte];
+        rafraichir();
+        enregistrer("Étudiant supprimé.");
+      };
+
+      ligne.appendChild(bouton);
+      $("liste").appendChild(ligne);
+    });
+  }
+
+  function inscrire() {
+    const champs = [$("nom"), $("matricule"), $("promotion")];
+    const valeurs = champs.map(c => c.value.trim());
+    if (valeurs.includes("")) {
+      $("message").textContent = "Remplissez tous les champs.";
+      return;
+    }
+    etudiants.push(valeurs.join(" - "));
+    champs.forEach(c => c.value = "");
+    rafraichir();
+    enregistrer("Étudiant inscrit !");
+  }
+
+  function publier() {
+    const texte = $("choix").value;
+    const saisie = $("note").value;
+    const note = Number(saisie);
+    if (!texte || saisie === "" || note < 0 || note > 100) {
+      $("message").textContent = "Choisissez un étudiant et une note de 0 à 100.";
+      return;
+    }
+    resultats[texte] = note;
+    $("note").value = "";
+    rafraichir();
+    enregistrer("Résultat publié !");
+  }
+</script><style>
+  body { background: #0f2a5f; }
+  h2 { color: #1d4ed8; margin-top: 0; }
+  #admin, body > h2, #recherche { background: white; }
+  input, select { border: 2px solid #93c5fd; border-radius: 10px; }
+  #admin { padding: 15px; border-radius: 15px; }
+  body > h2 { padding: 15px; border-radius: 15px; text-align: center; }
+  #reponse, #erreur { color: white; font-weight: bold; }
+</style><script>
+  const ancienneRecherche = chercher;
+  chercher = function () {
+    ancienneRecherche();
+    const reussi = $("reponse").textContent.includes("Réussi");
+    $("reponse").style.color = reussi ? "lightgreen" : "orange";
+  };
+</script><p id="stats" style="color:white; text-align:center"></p>
+<script>
+  function decrire(texte) {
+    const note = resultats[texte];
+    if (note === undefined) return texte;
+    return texte + " : " + note + "% (" + (note >= 60 ? "Réussi" : "Échec") + ")";
+  }
+
+  function calculer() {
+    const notes = Object.values(resultats);
+    const reussis = notes.filter(n => n >= 60).length;
+    $("stats").textContent = "Publiés : " + notes.length +
+      " | Réussis : " + reussis +
+      " | Échecs : " + (notes.length - reussis);
+  }
+
+  rafraichir();
+  calculer();
+  document.addEventListener("click", calculer);
+</script><script>
+  function mention(note) {
+    if (note >= 80) return "Grande distinction";
+    if (note >= 70) return "Distinction";
+    return "Satisfaction";
+  }
+
+  function decrire(texte) {
+    const note = resultats[texte];
+    if (note === undefined) return texte;
+    if (note < 60) return texte + " : " + note + "% (Échec)";
+    return texte + " : " + note + "% (Réussi, " + mention(note) + ")";
+  }
+
+  rafraichir();
+</script><script>
+  const boutonClasser = document.createElement("button");
+  boutonClasser.textContent = "Classer par note";
+
+  boutonClasser.onclick = function () {
+    etudiants.sort((a, b) => (resultats[b] ?? -1) - (resultats[a] ?? -1));
+    rafraichir();
+  };
+
+  $("admin").insertBefore(boutonClasser, $("liste"));
+</script>
